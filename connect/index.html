@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://oauth2.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Google Drive 연결 | DreamLogic 백업</title>
+  <link rel="stylesheet" href="../style.css">
+  <script src="connect.js" defer></script>
+</head>
+<body>
+  <header>
+    <nav aria-label="페이지">
+      <a href="../">DreamLogic 백업</a>
+      <a href="../privacy.html">개인정보처리방침</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Google Drive 연결</h1>
+    <section id="setup">
+      <p>Google Cloud에서 받은 웹 애플리케이션 OAuth JSON을 선택하세요.</p>
+      <p><label for="client-file">OAuth JSON 파일</label><br>
+        <input type="file" id="client-file" accept=".json,application/json"></p>
+      <button type="button" id="authorize" disabled>Google에서 동의하기</button>
+    </section>
+    <p id="status" role="status" aria-live="polite"></p>
+    <section id="complete" hidden>
+      <a id="download" download>암호화된 인증 파일 저장</a>
+      <p>저장한 .sealed 파일을 Codex 채팅에 첨부하세요.</p>
+    </section>
+    <button id="restart" type="button" hidden>다시 연결하기</button>
+    <noscript>Chrome 또는 Safari에서 자바스크립트를 허용하고 이 페이지를 다시 여세요.</noscript>
+  </main>
+</body>
+</html>
