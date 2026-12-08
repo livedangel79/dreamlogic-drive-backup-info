@@ -97,7 +97,6 @@ async function beginAuthorization() {
       client_id: chosenClient.client_id,
       redirect_uri: redirectUri,
       response_type: "code",
-      response_mode: "fragment",
       scope: oauthScope,
       access_type: "offline",
       prompt: "consent",
@@ -117,14 +116,15 @@ async function finishAuthorization(params) {
     const serialized = sessionStorage.getItem(sessionKey);
     sessionStorage.removeItem(sessionKey);
     const attempt = JSON.parse(serialized);
-    if (!attempt || Date.now() - attempt.issuedAt > 600_000 || attempt.state !== params.get("state")) {
+    if (!attempt || Date.now() - attempt.issuedAt > 600_000 ||
+        params.getAll("state").length !== 1 || attempt.state !== params.get("state")) {
       throw new Error("연결 시간이 지났거나 다른 탭에서 왔습니다. 같은 탭에서 다시 연결해 주세요.");
     }
     if (params.has("error")) {
       throw new Error("Google 동의가 완료되지 않았습니다. 로그인 화면의 안내를 확인해 주세요.");
     }
     const code = params.get("code");
-    if (!code || code.length > 2048) {
+    if (!code || code.length > 2048 || params.getAll("code").length !== 1) {
       throw new Error("Google 승인 응답을 받지 못했습니다. 다시 연결해 주세요.");
     }
     const client = privateClient(attempt.client);
@@ -151,7 +151,11 @@ async function finishAuthorization(params) {
       clearTimeout(timer);
     }
     if (!response.ok) {
-      throw new Error(`Google 인증 발급에 실패했습니다. 오류 코드 DL-MOBILE-TOKEN-${response.status}`);
+      const failure = (await response.json().catch(() => null))?.error;
+      const reason = ["invalid_grant", "invalid_client", "redirect_uri_mismatch", "invalid_request"].includes(failure)
+        ? ` (${failure})`
+        : "";
+      throw new Error(`Google 인증 발급에 실패했습니다. 오류 코드 DL-MOBILE-TOKEN-${response.status}${reason}`);
     }
     const granted = await response.json();
     const expires = Number(granted.expires_in);
@@ -185,16 +189,20 @@ function initialize() {
     displayFailure("Chrome 또는 Safari에서 HTTPS 연결 페이지를 열어 주세요.");
     return;
   }
+  const query = new URLSearchParams(location.search);
   const fragment = new URLSearchParams(location.hash.slice(1));
-  if (fragment.has("code") || fragment.has("error")) {
+  const hasAuthorization = (params) => ["code", "error", "state"].some((name) => params.has(name));
+  const queryResponse = hasAuthorization(query);
+  const fragmentResponse = hasAuthorization(fragment);
+  if (queryResponse || fragmentResponse) {
     history.replaceState(null, "", redirectUri);
-    void finishAuthorization(fragment);
-    return;
-  }
-  if (location.search) {
-    history.replaceState(null, "", redirectUri);
-    setup.hidden = true;
-    displayFailure("Google이 예상과 다른 방식으로 응답했습니다. 오류 코드 DL-MOBILE-REDIRECT");
+    if (queryResponse && fragmentResponse) {
+      try { sessionStorage.removeItem(sessionKey); } catch {}
+      setup.hidden = true;
+      displayFailure("Google 응답에 중복된 인증 정보가 있습니다. 오류 코드 DL-MOBILE-REDIRECT");
+      return;
+    }
+    void finishAuthorization(queryResponse ? query : fragment);
     return;
   }
   try { sessionStorage.removeItem(sessionKey); } catch {}
